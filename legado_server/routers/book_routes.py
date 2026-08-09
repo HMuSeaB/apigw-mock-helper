@@ -185,3 +185,39 @@ def real_content(contentRef: str):
         return parse_content(rule, chapter_url)
     except Exception as exc:
         return f"正文抓取失败: {exc}"
+
+
+@router.get("/debug")
+def debug_crawlers(keyword: str = "斗罗大陆"):
+    """逐个诊断爬虫：成功数 / 错误原因 / 依赖是否安装。"""
+    from main import CRAWLER_MODULES
+    from sources.adapters import ManagerAdapter
+    try:
+        from curl_cffi import requests as _r
+        curl_cffi_ok = True
+    except ImportError:
+        curl_cffi_ok = False
+    try:
+        from Crypto.Cipher import AES
+        crypto_ok = True
+    except ImportError:
+        crypto_ok = False
+
+    results = {}
+    for source_id, mod in CRAWLER_MODULES.items():
+        info = {"status": "ok", "count": 0, "error": None, "sample": None}
+        try:
+            adapter = ManagerAdapter(source_id, None, mod)
+            rows = adapter.search(keyword)
+            info["count"] = len(rows)
+            if rows:
+                info["sample"] = rows[0]
+        except Exception as exc:
+            info["status"] = "error"
+            info["error"] = str(exc)
+        results[source_id] = info
+
+    return {
+        "dependencies": {"curl_cffi": curl_cffi_ok, "pycryptodome": crypto_ok},
+        "results": results,
+    }

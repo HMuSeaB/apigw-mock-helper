@@ -1,0 +1,20 @@
+version: "3.8"
+
+services:
+  legado:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: legado-server:latest
+    container_name: legado-server
+    restart: unless-stopped
+    ports:
+      - "8900:8000"
+    environment:
+      - LEGADO_HOST=0.0.0.0
+      - LEGADO_PORT=8000
+    volumes:
+      # 只挂这一个，整个 /app 都同步，DB 也持久化在里面
+      - ./:/app
+    working_dir: /app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
