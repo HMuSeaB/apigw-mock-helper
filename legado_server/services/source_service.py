@@ -50,10 +50,11 @@ class SourceService:
     def resources(self, book_id: str, custom: object = "0") -> Dict[str, Any]:
         ref = resolve_book_ref(book_id)
         stable_chain = list(self.registry.available("toc"))
+        fallback_chain = self._eligible_chain("toc", ref["source_id"], custom)
         resources = [self._resource_payload(runtime, False, index) for index, runtime in enumerate(stable_chain)]
         chapters: List[Dict[str, str]] = []
         selected_source_id = ""
-        for runtime in ordered_fallbacks(stable_chain, custom):
+        for runtime in fallback_chain:
             try:
                 raw_chapters = runtime.adapter.get_toc(ref["source_book_ref"])
                 chapters = [self._chapter_payload(book_id, runtime, ref["source_book_ref"], chapter) for chapter in raw_chapters]
