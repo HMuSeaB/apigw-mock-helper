@@ -71,12 +71,11 @@ class ManagerAdapter:
     """桥接已有 manager.py 爬虫模块到 SourceService 适配器协议。
 
     每个实例绑定一个爬虫模块(如 bqg78/ibiquges/shuba69/xbiquge)，
-    通过 manager 的 dispatch 逻辑找到 book_id 对应前缀进行请求。
+    直接调用该模块的 crawl_* 函数，适用于已经实现独立解析逻辑的爬虫。
     """
 
     def __init__(self, source_id: str, manager_module, crawler_module) -> None:
         self.source_id = source_id
-        self._manager = manager_module
         self._crawler = crawler_module
 
     def search(self, keyword: str) -> List[BookCandidate]:
@@ -84,7 +83,10 @@ class ManagerAdapter:
         return [self._to_candidate(row) for row in rows]
 
     def get_info(self, source_book_ref: str) -> BookInfo:
-        info = self._manager.get_book_info(source_book_ref) if hasattr(self._manager, "get_book_info") else {}
+        if hasattr(self._crawler, "crawl_info"):
+            info = self._crawler.crawl_info(source_book_ref) or {}
+        else:
+            info = {}
         return BookInfo(
             book_id=source_book_ref,
             source_id=self.source_id,
@@ -93,23 +95,26 @@ class ManagerAdapter:
             author=info.get("book_author", ""),
             cover=info.get("book_pic", ""),
             intro=info.get("book_intro", ""),
-            latest_chapter=info.get("book_lastchapter", ""),
-            updated_at=info.get("book_uptimeStr", ""),
+            latest_chapter=info.get("latest_ch", info.get("latest_update", "")),
+            updated_at=info.get("latest_update", ""),
         )
 
     def get_toc(self, source_book_ref: str) -> List[Chapter]:
-        raw = self._manager.get_toc_chapters(source_book_ref) if hasattr(self._manager, "get_toc_chapters") else []
+        raw = self._crawler.crawl_toc(source_book_ref) if hasattr(self._crawler, "crawl_toc") else []
         chapters = []
         for index, row in enumerate(raw):
-            ref = row.get("chapter_ref") or row.get("url") or f"chapter-{index}"
-            chapters.append(Chapter(ref=ref, name=row.get("chapter_name", f"第{index + 1}章"), index=index))
+            chapters.append(Chapter(
+                ref=row.get("path", row.get("url", f"chapter-{index}")),
+                name=row.get("name", f"第{index + 1}章"),
+                index=index,
+                chapter_url=row.get("path", row.get("url", "")),
+            ))
         return chapters
 
     def get_content(self, source_book_ref: str, chapter_ref: str) -> str:
-        if hasattr(self._manager, "get_chapter_content"):
-            return self._manager.get_chapter_content(source_book_ref, chapter_ref) or ""
-        if hasattr(self._crawler, "crawl_chapter"):
-            return self._crawler.crawl_chapter(source_book_ref, chapter_ref) or ""
+        url = chapter_ref
+        if hasattr(self._crawler, "crawl_content"):
+            return self._crawler.crawl_content(url) or ""
         raise RuntimeError(f"来源 {self.source_id} 未实现正文抓取")
 
     def _to_candidate(self, row: Dict[str, Any]) -> BookCandidate:

@@ -41,6 +41,8 @@ class Chapter:
     name: str
     index: int
     content_ref: str = ""
+    chapter_url: str = ""
+
 
 
 @dataclass(frozen=True)

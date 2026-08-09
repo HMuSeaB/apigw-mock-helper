@@ -73,7 +73,7 @@ class SourceService:
         chain = self._eligible_chain("content", ref["source_id"], "0")
         for runtime in chain:
             try:
-                content = runtime.adapter.get_content(ref["source_book_ref"], ref["chapter_ref"])
+                content = runtime.adapter.get_content(ref["source_book_ref"], ref["chapter_url"] or ref["chapter_ref"])
                 self._succeed(runtime)
                 return content
             except Exception as exc:
@@ -124,10 +124,13 @@ class SourceService:
 
     @staticmethod
     def _chapter_payload(book_id: str, runtime: SourceRuntime, source_book_ref: str, chapter: Chapter) -> Dict[str, Any]:
-        content_ref = issue_content_ref(book_id, runtime.config.source_id, source_book_ref, chapter.chapter_ref)
+        content_ref = issue_content_ref(
+            book_id, runtime.config.source_id, source_book_ref, chapter.chapter_ref,
+            chapter_url=chapter.chapter_url,
+        )
         return {
             "name": chapter.name,
-            "path": f"/api.php/Book/getRealContent?contentRef={content_ref}",
+            "path": chapter.chapter_url or f"/api.php/Book/getRealContent?contentRef={content_ref}",
             "index": chapter.index,
             "sourceId": runtime.config.source_id,
         }

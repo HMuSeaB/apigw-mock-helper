@@ -18,13 +18,14 @@ def _secret() -> bytes:
     return value.encode("utf-8")
 
 
-def issue_content_ref(book_id: str, source_id: str, source_book_ref: str, chapter_ref: str, ttl: int = 900) -> str:
+def issue_content_ref(book_id: str, source_id: str, source_book_ref: str, chapter_ref: str, ttl: int = 900, chapter_url: str = "") -> str:
     payload = {
         "v": 1,
         "book_id": book_id,
         "source_id": source_id,
         "source_book_ref": source_book_ref,
         "chapter_ref": chapter_ref,
+        "chapter_url": chapter_url,
         "exp": int(time.time()) + ttl,
     }
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
